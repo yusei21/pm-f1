@@ -1,6 +1,6 @@
-import { useState, useEffect, useLayoutEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import {
-  View, Text, Image, FlatList, TouchableOpacity, ActivityIndicator, StyleSheet, Modal, ScrollView,
+  View, Text, Image, FlatList, TouchableOpacity, ActivityIndicator, StyleSheet,
 } from 'react-native';
 import { listarPilotos } from '../api';
 
@@ -9,8 +9,6 @@ export default function TelaPilotos({ navigation: navegacao }) {
   const [pilotos, definirPilotos] = useState([]);
   const [carregando, definirCarregando] = useState(true);
   const [erro, definirErro] = useState(null);
-  const [equipeSelecionada, definirEquipeSelecionada] = useState('Todas');
-  const [modalFiltroVisivel, definirModalFiltroVisivel] = useState(false);
 
   useEffect(() => {
     listarPilotos()
@@ -18,33 +16,6 @@ export default function TelaPilotos({ navigation: navegacao }) {
       .catch((falha) => definirErro(falha.message))
       .finally(() => definirCarregando(false));
   }, []);
-
-  const equipes = useMemo(() => {
-    const nomes = pilotos
-      .map((p) => p.team_name)
-      .filter((nome) => Boolean(nome));
-    return ['Todas', ...Array.from(new Set(nomes))];
-  }, [pilotos]);
-
-  const pilotosFiltrados = useMemo(() => {
-    if (equipeSelecionada === 'Todas') return pilotos;
-    return pilotos.filter((p) => p.team_name === equipeSelecionada);
-  }, [pilotos, equipeSelecionada]);
-
-  useLayoutEffect(() => {
-    navegacao.setOptions({
-      headerRight: () => (
-        <TouchableOpacity
-          style={estilos.botaoFiltroHeader}
-          onPress={() => definirModalFiltroVisivel(true)}
-        >
-          <Text style={estilos.textoFiltroHeader}>
-            {equipeSelecionada === 'Todas' ? 'Filtrar' : equipeSelecionada}
-          </Text>
-        </TouchableOpacity>
-      ),
-    });
-  }, [navegacao, equipeSelecionada]);
 
   if (carregando) {
     return <ActivityIndicator size="large" color="#fff" style={estilos.container} />;
@@ -62,19 +33,8 @@ export default function TelaPilotos({ navigation: navegacao }) {
 
   return (
     <View style={estilos.container}>
-      {equipeSelecionada !== 'Todas' && (
-        <TouchableOpacity
-          style={estilos.barraFiltroAtivo}
-          onPress={() => definirEquipeSelecionada('Todas')}
-        >
-          <Text style={estilos.textoFiltroAtivo}>
-            Equipe: {equipeSelecionada}  ✕
-          </Text>
-        </TouchableOpacity>
-      )}
-
       <FlatList
-        data={pilotosFiltrados}
+        data={pilotos}
         keyExtractor={(piloto) => String(piloto.driver_number)}
         renderItem={({ item: piloto }) => (
           <TouchableOpacity
@@ -101,42 +61,6 @@ export default function TelaPilotos({ navigation: navegacao }) {
       <TouchableOpacity style={estilos.botaoVoltar} onPress={() => navegacao.popToTop()}>
         <Text style={estilos.textoBotao}>Voltar à Tela Principal</Text>
       </TouchableOpacity>
-
-      <Modal
-        visible={modalFiltroVisivel}
-        transparent
-        animationType="fade"
-        onRequestClose={() => definirModalFiltroVisivel(false)}
-      >
-        <TouchableOpacity
-          style={estilos.fundoModal}
-          activeOpacity={1}
-          onPress={() => definirModalFiltroVisivel(false)}
-        >
-          <View style={estilos.caixaModal}>
-            <Text style={estilos.tituloModal}>Filtrar por Equipe</Text>
-            <ScrollView style={estilos.listaEquipes}>
-              {equipes.map((equipe) => {
-                const ativa = equipe === equipeSelecionada;
-                return (
-                  <TouchableOpacity
-                    key={equipe}
-                    style={[estilos.itemEquipe, ativa && estilos.itemEquipeAtiva]}
-                    onPress={() => {
-                      definirEquipeSelecionada(equipe);
-                      definirModalFiltroVisivel(false);
-                    }}
-                  >
-                    <Text style={[estilos.textoEquipe, ativa && estilos.textoEquipeAtiva]}>
-                      {equipe}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          </View>
-        </TouchableOpacity>
-      </Modal>
     </View>
   );
 }
@@ -159,43 +83,4 @@ const estilos = StyleSheet.create({
   erro: { color: '#fff', textAlign: 'center', marginTop: 40, padding: 20 },
   botaoVoltar: { backgroundColor: '#fff', padding: 14, margin: 12, borderRadius: 10, alignItems: 'center' },
   textoBotao: { color: '#000', fontSize: 16, fontWeight: 'bold' },
-  botaoFiltroHeader: {
-    backgroundColor: '#222',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#444',
-  },
-  textoFiltroHeader: { color: '#fff', fontSize: 13, fontWeight: 'bold' },
-  barraFiltroAtivo: {
-    backgroundColor: '#222',
-    marginHorizontal: 12,
-    marginTop: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
-    alignSelf: 'flex-start',
-  },
-  textoFiltroAtivo: { color: '#fff', fontSize: 13, fontWeight: 'bold' },
-  fundoModal: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    justifyContent: 'center',
-    padding: 24,
-  },
-  caixaModal: {
-    backgroundColor: '#1a1a1a',
-    borderRadius: 12,
-    padding: 16,
-    maxHeight: '70%',
-    borderWidth: 1,
-    borderColor: '#333',
-  },
-  tituloModal: { color: '#fff', fontSize: 18, fontWeight: 'bold', marginBottom: 12 },
-  listaEquipes: { maxHeight: 350 },
-  itemEquipe: { paddingVertical: 12, paddingHorizontal: 10, borderRadius: 8 },
-  itemEquipeAtiva: { backgroundColor: '#fff' },
-  textoEquipe: { color: '#ddd', fontSize: 15 },
-  textoEquipeAtiva: { color: '#000', fontWeight: 'bold' },
 });
